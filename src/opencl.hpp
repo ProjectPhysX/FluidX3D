@@ -156,10 +156,10 @@ struct Device_Info {
 			uint major=0u, minor=0u; // https://github.com/ROCm/rocm-systems/blob/develop/projects/rocprofiler-compute/sample/mega_kernel/README.md
 			const int error_major = clGetDeviceInfo(cl_device(), CL_DEVICE_GFXIP_MAJOR_AMD, sizeof(uint), &major, 0); // cl_device.getInfo<CL_DEVICE_GFXIP_MAJOR_AMD>() doesn't compile
 			const int error_minor = clGetDeviceInfo(cl_device(), CL_DEVICE_GFXIP_MINOR_AMD, sizeof(uint), &minor, 0); // cl_device.getInfo<CL_DEVICE_GFXIP_MINOR_AMD>() doesn't compile
-			if(is_gpu&&error_major==0&&error_minor==0) amd_compute_capability = 100u*major+minor; // https://github.com/ROCm/rocm-systems/blob/develop/projects/rocprofiler-sdk/source/lib/common/defines.hpp#L71-L73
+			if(is_gpu&&error_major==0&&error_minor==0) amd_compute_capability = 100u*major+10u*minor; // stepping is not exposed, https://github.com/ROCm/rocm-systems/blob/develop/projects/clr/rocclr/device/device.cpp
 			const bool is_full_profile = trim(cl_device.getInfo<CL_DEVICE_PROFILE>())=="FULL_PROFILE"; // rusticl reports "EMBEDDED_PROFILE"
 			const bool amd_dual_cu = is_gpu&&is_full_profile&&amd_compute_capability>=1000u; // identify RDNA/RDNA2/RDNA3/RDNA4 GPUs where dual CUs are reported
-			const bool amd_ipc_4 = is_gpu&&(amd_compute_capability==904u||amd_compute_capability==905u||amd_compute_capability>=1100u); // identify CDNA3/CDNA4 GPUs (ipc=4 for scalar float) and RDNA3/RDNA4 GPUs (can dual-issue float2)
+			const bool amd_ipc_4 = is_gpu&&(amd_compute_capability==940u||amd_compute_capability==950u||amd_compute_capability>=1100u); // identify CDNA3/CDNA4 GPUs (ipc=4 for scalar float) and RDNA3/RDNA4 GPUs (can dual-issue float2)
 			if(amd_dual_cu) compute_units *= 2u; // some AMD GPUs wrongly report the number of dual CUs as the number of CUs
 			if(amd_ipc_4) ipc = 4u; // some AMD GPUs support dual-issuging of float2 vector type, or have ipc=4 for scalar float
 			cores_per_cu = is_gpu ? 64.0f : 0.5f; // 64 cores/CU (GPUs), 1/2 core/CU (CPUs)
