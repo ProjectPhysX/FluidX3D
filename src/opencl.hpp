@@ -167,7 +167,7 @@ struct Device_Info {
 			if(is_gpu&&length(amd_device_name)>0u) name = amd_device_name; // for AMD GPUs, CL_DEVICE_NAME wrongly outputs chip codename, and CL_DEVICE_BOARD_NAME_AMD outputs actual device name
 		} else if(vendor_id==0x8086) { // Intel GPU/CPU
 			const uint intel_device_ip_version = (uint)cl_device.getInfo<CL_DEVICE_IP_VERSION_INTEL>()&0xFFFFC03Fu; // bits 22-31: major, bits 14-21: minor, bits 0-5: revision, https://github.com/intel/compute-runtime/blob/master/third_party/aot_config_headers/platforms.h
-			intel_compute_capability = 100000u*(intel_device_ip_version>>22)+100u*((intel_device_ip_version>>14)&0xFFu)+(intel_device_ip_version&0x3Fu); // for example 2000100 means compute capability 20.001.00, https://github.com/openvinotoolkit/openvino/blob/master/src/plugins/intel_gpu/src/runtime/ocl/ocl_device.cpp
+			if(is_gpu) intel_compute_capability = 100000u*(intel_device_ip_version>>22)+100u*((intel_device_ip_version>>14)&0xFFu)+(intel_device_ip_version&0x3Fu); // for example 2000100 means compute capability 20.001.00, https://github.com/openvinotoolkit/openvino/blob/master/src/plugins/intel_gpu/src/runtime/ocl/ocl_device.cpp
 			const bool intel_16_cores_per_cu = (intel_compute_capability>=1206000u&&intel_compute_capability<1207000u)||(intel_compute_capability>=2000000u); // (PVC/Xe2/Xe3)
 			cores_per_cu = is_gpu ? (intel_16_cores_per_cu ? 16.0f : 8.0f) : 0.5f; // Intel GPUs have 16 cores/CU (PVC/Xe2/Xe3) or 8 cores/CU (Xe1), Intel CPUs (with HT) have 1/2 core/CU
 			if(is_gpu&&!uses_ram) { // fix wrong global memory capacity reporting for Intel dGPUs
@@ -181,6 +181,22 @@ struct Device_Info {
 			if(is_cpu) is_dp4a_capable = 0u; // native dp4a in Intel CPU Runtime for OpenCL is slower than emulated dp4a
 		} else if(vendor_id==0x10DE||vendor_id==0x13B5) { // Nvidia GPU/CPU
 			if(is_gpu) nvidia_compute_capability = 10u*(uint)cl_device.getInfo<CL_DEVICE_COMPUTE_CAPABILITY_MAJOR_NV>()+(uint)cl_device.getInfo<CL_DEVICE_COMPUTE_CAPABILITY_MINOR_NV>(); // https://developer.nvidia.com/cuda/gpus/legacy https://developer.nvidia.com/cuda/gpus
+			switch(nvidia_compute_capability) { // fix wrong local memory size reporting on Nvidia Volta and newer GPUs
+				case  70u: local_cache =  96u; break; // V100 https://docs.nvidia.com/cuda/archive/12.9.1/cuda-c-programming-guide/index.html#features-and-technical-specifications-technical-specifications-per-compute-capability
+				case  72u: local_cache =  96u; break; // Jetson Xavier
+				case  75u: local_cache =  64u; break; // GTX 16/RTX 20 https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html#compute-capabilities-table-memory-information-per-compute-capability
+				case  80u: local_cache = 163u; break; // A100
+				case  86u: local_cache =  99u; break; // RTX 30
+				case  87u: local_cache = 163u; break; // Jetson Orin
+				case  89u: local_cache =  99u; break; // RTX 40
+				case  90u: local_cache = 227u; break; // H200
+				case 100u: local_cache = 227u; break; // B200
+				case 103u: local_cache = 227u; break; // B300
+				case 107u: local_cache = 327u; break; // Vera Rubin
+				case 110u: local_cache = 227u; break; // Jetson T5000/T4000
+				case 120u: local_cache =  99u; break; // RTX 50
+				case 121u: local_cache =  99u; break; // GB10
+			}
 			const bool nvidia__32_cores_per_cu = (nvidia_compute_capability <30u); // identify Fermi GPUs
 			const bool nvidia_192_cores_per_cu = (nvidia_compute_capability>=30u&&nvidia_compute_capability< 50u); // identify Kepler GPUs
 			const bool nvidia__64_cores_per_cu = (nvidia_compute_capability>=70u&&nvidia_compute_capability<=80u)||nvidia_compute_capability==60u; // identify Volta, Turing, P100, A100, A30
