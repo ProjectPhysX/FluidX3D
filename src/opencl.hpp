@@ -165,6 +165,9 @@ struct Device_Info {
 			cores_per_cu = is_gpu ? 64.0f : 0.5f; // 64 cores/CU (GPUs), 1/2 core/CU (CPUs)
 			const string amd_device_name = trim(cl_device.getInfo<CL_DEVICE_BOARD_NAME_AMD>());
 			if(is_gpu&&length(amd_device_name)>0u) name = amd_device_name; // for AMD GPUs, CL_DEVICE_NAME wrongly outputs chip codename, and CL_DEVICE_BOARD_NAME_AMD outputs actual device name
+			size_t max_workgroup_size_amd = 0u; // AMD GPUs wrongly report preferred workgroup size as CL_DEVICE_MAX_WORK_GROUP_SIZE
+			const int error_wgs = clGetDeviceInfo(cl_device(), CL_DEVICE_MAX_WORK_GROUP_SIZE_AMD, sizeof(size_t), &max_workgroup_size_amd, 0);
+			if(is_gpu&&error_wgs==0) max_workgroup_size = max(max_workgroup_size, (uint)max_workgroup_size_amd);
 		} else if(vendor_id==0x8086) { // Intel GPU/CPU
 			const uint intel_device_ip_version = (uint)cl_device.getInfo<CL_DEVICE_IP_VERSION_INTEL>()&0xFFFFC03Fu; // bits 22-31: major, bits 14-21: minor, bits 0-5: revision, https://github.com/intel/compute-runtime/blob/master/third_party/aot_config_headers/platforms.h
 			if(is_gpu) intel_compute_capability = 100000u*(intel_device_ip_version>>22)+100u*((intel_device_ip_version>>14)&0xFFu)+(intel_device_ip_version&0x3Fu); // for example 2000100 means compute capability 20.001.00, https://github.com/openvinotoolkit/openvino/blob/master/src/plugins/intel_gpu/src/runtime/ocl/ocl_device.cpp
